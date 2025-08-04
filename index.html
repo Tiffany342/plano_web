@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Plano a partir de 3 puntos</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+        }
+        .formulario {
+            background-color: #fff;
+            margin: 0 auto;
+            width: 320px;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
+        }
+        .formulario label {
+            font-weight: bold;
+            display: block;
+            margin-top: 10px;
+        }
+        .formulario input {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .formulario button {
+            margin-top: 20px;
+            padding: 10px 15px;
+            font-size: 14px;
+            background-color: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .formulario button:hover {
+            background-color: #0056b3;
+        }
+        .resultado {
+            margin-top: 20px;
+            white-space: pre-line;
+            font-family: Consolas, monospace;
+            color: #222;
+        }
+        .graficas {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        .grafica {
+            width: 90%;
+            max-width: 600px;
+            height: 450px;
+            margin: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Plano definido por tres puntos</h1>
+    <div class="formulario">
+        <label for="p1">Punto 1 (x,y,z):</label>
+        <input id="p1" type="text" placeholder="Ej: 1,2,3">
+
+        <label for="p2">Punto 2 (x,y,z):</label>
+        <input id="p2" type="text" placeholder="Ej: 4,5,6">
+
+        <label for="p3">Punto 3 (x,y,z):</label>
+        <input id="p3" type="text" placeholder="Ej: 7,8,9">
+
+        <button onclick="calcularPlano()">Calcular Plano</button>
+    </div>
+
+    <div id="ecuaciones" class="resultado"></div>
+
+    <div class="graficas">
+        <div id="graficaPlano" class="grafica"></div>
+        <div id="graficaVectores" class="grafica"></div>
+    </div>
+
+    <script>
+        function parsearPunto(texto) {
+            const partes = texto.split(',').map(Number);
+            return partes.length === 3 && partes.every(n => !isNaN(n)) ? partes : null;
+        }
+
+        function calcularPlano() {
+            const p1 = parsearPunto(document.getElementById("p1").value.trim());
+            const p2 = parsearPunto(document.getElementById("p2").value.trim());
+            const p3 = parsearPunto(document.getElementById("p3").value.trim());
+
+            if (!p1 || !p2 || !p3) {
+                document.getElementById("ecuaciones").innerText = "⚠️ Error: Asegúrate de que los puntos estén en formato x,y,z correctamente.";
+                return;
+            }
+
+            const v1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
+            const v2 = [p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]];
+
+            const n = [
+                v1[1]*v2[2] - v1[2]*v2[1],
+                v1[2]*v2[0] - v1[0]*v2[2],
+                v1[0]*v2[1] - v1[1]*v2[0]
+            ];
+
+            const A = n[0], B = n[1], C = n[2];
+            const D = -(A*p1[0] + B*p1[1] + C*p1[2]);
+
+            const ecuacionGeneral = `${A}x + ${B}y + ${C}z + ${D} = 0`;
+            const ecuacionVectorial = `r(t,s) = (${p1[0]}, ${p1[1]}, ${p1[2]}) + t(${v1[0]}, ${v1[1]}, ${v1[2]}) + s(${v2[0]}, ${v2[1]}, ${v2[2]})`;
+
+            document.getElementById("ecuaciones").innerText =
+                "Ecuación general del plano:\n" + ecuacionGeneral + "\n\n" +
+                "Ecuación vectorial del plano:\n" + ecuacionVectorial;
+
+            graficarPlano(p1, v1, v2, p2, p3);
+            graficarVectores(p1, p2, p3);
+        }
+
+        function graficarPlano(p1, v1, v2, p2, p3) {
+            let x = [], y = [], z = [];
+            for (let i = -5; i <= 5; i++) {
+                let xRow = [], yRow = [], zRow = [];
+                for (let j = -5; j <= 5; j++) {
+                    xRow.push(p1[0] + i * v1[0] + j * v2[0]);
+                    yRow.push(p1[1] + i * v1[1] + j * v2[1]);
+                    zRow.push(p1[2] + i * v1[2] + j * v2[2]);
+                }
+                x.push(xRow);
+                y.push(yRow);
+                z.push(zRow);
+            }
+
+            const plano = {
+                type: 'surface',
+                x: x,
+                y: y,
+                z: z,
+                colorscale: 'Blues',
+                opacity: 0.7,
+                showscale: false
+            };
+
+            const puntos = {
+                type: 'scatter3d',
+                mode: 'markers+text',
+                x: [p1[0], p2[0], p3[0]],
+                y: [p1[1], p2[1], p3[1]],
+                z: [p1[2], p2[2], p3[2]],
+                marker: { size: 6, color: 'red' },
+                text: ['P1', 'P2', 'P3'],
+                textposition: 'top center'
+            };
+
+            Plotly.newPlot("graficaPlano", [plano, puntos], {
+                title: "Plano como superficie",
+                scene: {
+                    xaxis: { title: "X" },
+                    yaxis: { title: "Y" },
+                    zaxis: { title: "Z" }
+                }
+            });
+        }
+
+        function graficarVectores(p1, p2, p3) {
+            const vector1 = {
+                type: 'scatter3d',
+                mode: 'lines+markers',
+                name: 'P1 → P2',
+                x: [p1[0], p2[0]],
+                y: [p1[1], p2[1]],
+                z: [p1[2], p2[2]],
+                line: { color: 'green', width: 5 },
+                marker: { size: 4 }
+            };
+
+            const vector2 = {
+                type: 'scatter3d',
+                mode: 'lines+markers',
+                name: 'P1 → P3',
+                x: [p1[0], p3[0]],
+                y: [p1[1], p3[1]],
+                z: [p1[2], p3[2]],
+                line: { color: 'orange', width: 5 },
+                marker: { size: 4 }
+            };
+
+            const puntos = {
+                type: 'scatter3d',
+                mode: 'markers+text',
+                x: [p1[0], p2[0], p3[0]],
+                y: [p1[1], p2[1], p3[1]],
+                z: [p1[2], p2[2], p3[2]],
+                marker: { size: 6, color: 'red' },
+                text: ['P1', 'P2', 'P3'],
+                textposition: 'top center'
+            };
+
+            Plotly.newPlot("graficaVectores", [vector1, vector2, puntos], {
+                title: "Vectores generadores del plano",
+                scene: {
+                    xaxis: { title: "X" },
+                    yaxis: { title: "Y" },
+                    zaxis: { title: "Z" }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
